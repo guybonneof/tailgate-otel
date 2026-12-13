@@ -1,0 +1,12 @@
+# binaries
+/tailgate-otel
+/tailgate
+
+# local config overrides
+config.local.json
+
+# editor / OS noise
+.idea/
+.vscode/
+*.swp
+.DS_Store
