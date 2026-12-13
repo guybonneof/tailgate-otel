@@ -13,6 +13,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/guybonneof/tailgate-otel/internal/budget"
 )
 
 const maxBody = 32 << 20 // 32 MiB per OTLP request
@@ -32,6 +34,11 @@ func main() {
 
 	sampler := NewSampler(cfg)
 	client := &http.Client{Timeout: 10 * time.Second}
+	var limiter *budget.Budget
+	if cfg.MaxSpansPerSec > 0 {
+		limiter = budget.New(cfg.MaxSpansPerSec)
+		log.Printf("forward budget: %d spans/s", cfg.MaxSpansPerSec)
+	}
 	var wg sync.WaitGroup
 
 	mux := http.NewServeMux()
@@ -75,10 +82,10 @@ func main() {
 		for {
 			select {
 			case <-ticker.C:
-				forwardAll(client, cfg.Downstream, sampler.Flush())
+				forwardAll(client, cfg.Downstream, sampler.Flush(), limiter)
 			case <-ctx.Done():
 				ticker.Stop()
-				forwardAll(client, cfg.Downstream, sampler.Flush())
+				forwardAll(client, cfg.Downstream, sampler.Flush(), limiter)
 				return
 			}
 		}
@@ -115,8 +122,13 @@ func writePartial(w http.ResponseWriter, status int, msg string) {
 
 // forwardAll pushes kept traces downstream. Failures are logged and dropped:
 // a sampling proxy should not stall ingestion for a slow backend.
-func forwardAll(client *http.Client, url string, payloads []otlpPayload) {
+func forwardAll(client *http.Client, url string, payloads []otlpPayload, limiter *budget.Budget) {
+	throttled := 0
 	for _, p := range payloads {
+		if limiter != nil && !limiter.Allow(p.SpanCount()) {
+			throttled++
+			continue
+		}
 		body, err := json.Marshal(p)
 		if err != nil {
 			log.Printf("marshal: %v", err)
@@ -139,5 +151,8 @@ func forwardAll(client *http.Client, url string, payloads []otlpPayload) {
 		if resp.StatusCode >= 300 {
 			log.Printf("forward %s: status %d", url, resp.StatusCode)
 		}
+	}
+	if throttled > 0 {
+		log.Printf("budget: dropped %d kept trace(s)", throttled)
 	}
 }
