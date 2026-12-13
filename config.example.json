@@ -1,0 +1,12 @@
+{
+  "listen": ":4318",
+  "downstream": "http://localhost:4319/v1/traces",
+  "decision_wait": "2s",
+  "max_traces": 20000,
+  "policies": [
+    { "name": "errors", "type": "status" },
+    { "name": "slow", "type": "latency", "threshold_ms": 800 },
+    { "name": "checkout", "type": "attribute", "key": "service.name", "value": "checkout" },
+    { "name": "baseline", "type": "probabilistic", "percentage": 2 }
+  ]
+}
