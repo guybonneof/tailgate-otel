@@ -22,11 +22,12 @@ type Policy struct {
 
 // Config is the on-disk configuration of the proxy.
 type Config struct {
-	Listen       string   `json:"listen"`
-	Downstream   string   `json:"downstream"`
-	DecisionWait Duration `json:"decision_wait"`
-	MaxTraces    int      `json:"max_traces"`
-	Policies     []Policy `json:"policies"`
+	Listen         string   `json:"listen"`
+	Downstream     string   `json:"downstream"`
+	DecisionWait   Duration `json:"decision_wait"`
+	MaxTraces      int      `json:"max_traces"`
+	MaxSpansPerSec int      `json:"max_spans_per_sec"`
+	Policies       []Policy `json:"policies"`
 }
 
 // Duration decodes Go duration strings ("2s", "750ms") from JSON.
@@ -87,6 +88,9 @@ func (c *Config) applyDefaults() {
 func (c *Config) validate() error {
 	if c.Downstream == "" {
 		return errors.New("downstream is required")
+	}
+	if c.MaxSpansPerSec < 0 {
+		return errors.New("max_spans_per_sec must be >= 0")
 	}
 	if len(c.Policies) == 0 {
 		return errors.New("at least one policy is required")

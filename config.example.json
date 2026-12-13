@@ -3,6 +3,7 @@
   "downstream": "http://localhost:4319/v1/traces",
   "decision_wait": "2s",
   "max_traces": 20000,
+  "max_spans_per_sec": 5000,
   "policies": [
     { "name": "errors", "type": "status" },
     { "name": "slow", "type": "latency", "threshold_ms": 800 },
